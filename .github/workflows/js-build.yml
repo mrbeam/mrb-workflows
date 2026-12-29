@@ -2,6 +2,12 @@ name: JavaScript build
 
 on:
   workflow_call:
+    inputs:
+      node_version:
+        description: "Node.js version to run the JavaScript tests with, eg. 24"
+        default: "24"
+        required: false
+        type: string
 
 jobs:
   js_build:
@@ -12,29 +18,38 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Check if package.json exists
-        run: test -f package.json
-        continue-on-error: true
         id: check_package_json
+        run: |
+          if test -f package.json
+          then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "No package.json found, skipping Jest test execution"
+          fi
 
       # Only set up Node.js if package.json exists
       - name: Setup Node.js
-        if: steps.check_package_json.outcome == 'success'
-        uses: actions/setup-node@v4
+        if: steps.check_package_json.outputs.found == 'true'
+        uses: actions/setup-node@v7
         with:
-          node-version: 18
+          node-version: ${{ inputs.node_version }}
+          # npm caching needs a lockfile; skip it for repos without one
+          cache: ${{ hashFiles('package-lock.json') != '' && 'npm' || '' }}
 
       - name: Install dependencies
-        if: steps.check_package_json.outcome == 'success'
-        run: npm install
+        if: steps.check_package_json.outputs.found == 'true'
+        env:
+          # Jest does not need the Cypress binary
+          CYPRESS_INSTALL_BINARY: "0"
+        run: |
+          if test -f package-lock.json
+          then
+            npm ci --include=dev
+          else
+            npm install
+          fi
 
       - name: Run Jest tests
-        if: steps.check_package_json.outcome == 'success' && success()
+        if: steps.check_package_json.outputs.found == 'true'
         run: npm test
-
-      - name: No Jest tests found
-        if: steps.check_package_json.outcome == 'success' && failure()
-        run: echo "No Jest tests found, skipping test execution"
-
-      - name: No package.json found
-        if: steps.check_package_json.outcome == 'failure'
-        run: echo "No package.json found, skipping Jest test execution"
