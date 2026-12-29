@@ -131,7 +131,7 @@ jobs:
           fi
 
   js_build:
-    uses: mrbeam/mrb-workflows/.github/workflows/js-build.yml@SW-5131-js-build-node-24
+    uses: mrbeam/mrb-workflows/.github/workflows/js-build.yml@main
 
   format:
     uses: mrbeam/mrb-workflows/.github/workflows/format.yml@main
